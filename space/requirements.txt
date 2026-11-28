@@ -1,0 +1,9 @@
+# The demo's packages (torch is installed first, CPU build, in the Dockerfile). Versions as in requirements-lock.txt.
+ifcopenshell==0.9.0.post1
+numpy==2.5.4
+networkx==3.6.1
+PyYAML==6.0.3
+matplotlib==3.11.2
+pillow==12.3.0
+torch-geometric==2.8.1
+streamlit==1.66.0

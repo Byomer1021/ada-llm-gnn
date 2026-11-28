@@ -1,0 +1,187 @@
+[
+ {
+  "file": "all_ok.ifc",
+  "kind": "synthetic",
+  "title": "Every value complies",
+  "scenario": "all_ok",
+  "source_id": "student_1792616203220_116",
+  "system_right": true,
+  "truth": {
+   "label": "accessible",
+   "failing_rules": [],
+   "warnings": []
+  }
+ },
+ {
+  "file": "d1_fails.ifc",
+  "kind": "synthetic",
+  "title": "Entrance door D1 fails a rule",
+  "scenario": "d1_fails",
+  "source_id": "student_1792620388410_365",
+  "system_right": true,
+  "truth": {
+   "label": "not_accessible",
+   "failing_rules": [
+    {
+     "element": "D1",
+     "rule": "ADA 404.2.7"
+    }
+   ],
+   "warnings": []
+  }
+ },
+ {
+  "file": "d2_width.ifc",
+  "kind": "synthetic",
+  "title": "Door D2 too narrow",
+  "scenario": "d2_width",
+  "source_id": "student_1792613985190_372",
+  "system_right": true,
+  "truth": {
+   "label": "not_accessible",
+   "failing_rules": [
+    {
+     "element": "D2",
+     "rule": "ADA 404.2.3"
+    }
+   ],
+   "warnings": []
+  }
+ },
+ {
+  "file": "d2_threshold.ifc",
+  "kind": "synthetic",
+  "title": "Door D2 threshold too high",
+  "scenario": "d2_threshold",
+  "source_id": "student_1792615852478_27",
+  "system_right": true,
+  "truth": {
+   "label": "not_accessible",
+   "failing_rules": [
+    {
+     "element": "D2",
+     "rule": "ADA 404.2.5"
+    }
+   ],
+   "warnings": []
+  }
+ },
+ {
+  "file": "d2_hardware.ifc",
+  "kind": "synthetic",
+  "title": "Door D2 hardware at the wrong height",
+  "scenario": "d2_hardware",
+  "source_id": "student_1792620531533_390",
+  "system_right": true,
+  "truth": {
+   "label": "not_accessible",
+   "failing_rules": [
+    {
+     "element": "D2",
+     "rule": "ADA 404.2.7"
+    }
+   ],
+   "warnings": []
+  }
+ },
+ {
+  "file": "d2_maneuvering.ifc",
+  "kind": "synthetic",
+  "title": "Door D2 maneuvering clearance too short",
+  "scenario": "d2_maneuvering",
+  "source_id": "teacher_1792438252265_33",
+  "system_right": true,
+  "truth": {
+   "label": "not_accessible",
+   "failing_rules": [
+    {
+     "element": "D2",
+     "rule": "ADA 404.2.4"
+    }
+   ],
+   "warnings": []
+  }
+ },
+ {
+  "file": "r1_small_turn.ifc",
+  "kind": "synthetic",
+  "title": "R1 too small to turn, doors on adjacent walls",
+  "scenario": "r1_small_turn",
+  "source_id": "student_1792616239041_124",
+  "system_right": true,
+  "truth": {
+   "label": "not_accessible",
+   "failing_rules": [
+    {
+     "element": "R1",
+     "rule": "ADA 304.3.1"
+    }
+   ],
+   "warnings": []
+  }
+ },
+ {
+  "file": "r1_small_straight.ifc",
+  "kind": "synthetic",
+  "title": "R1 too small to turn, doors on opposite walls",
+  "scenario": "r1_small_straight",
+  "source_id": "student_1792621790930_281",
+  "system_right": true,
+  "truth": {
+   "label": "accessible",
+   "failing_rules": [],
+   "warnings": [
+    "R1: turning space 1502 mm < 1525 mm (ADA 304.3.1)"
+   ]
+  }
+ },
+ {
+  "file": "r2_small.ifc",
+  "kind": "synthetic",
+  "title": "Last room R2 too small to turn",
+  "scenario": "r2_small",
+  "source_id": "teacher_1792437918047_15",
+  "system_right": true,
+  "truth": {
+   "label": "accessible",
+   "failing_rules": [],
+   "warnings": [
+    "R2: turning space 1139 mm < 1525 mm (ADA 304.3.1)"
+   ]
+  }
+ },
+ {
+  "file": "system_wrong.ifc",
+  "kind": "synthetic",
+  "title": "A building the system gets wrong: Door D2 maneuvering clearance too short",
+  "scenario": "d2_maneuvering",
+  "source_id": "student_1792615792636_17",
+  "system_right": false,
+  "truth": {
+   "label": "not_accessible",
+   "failing_rules": [
+    {
+     "element": "D2",
+     "rule": "ADA 404.2.4"
+    }
+   ],
+   "warnings": []
+  }
+ },
+ {
+  "kind": "real",
+  "file": "real/fzk_house.ifc",
+  "source_path": "data/real/ifc-bench/fzk_house/arc.ifc",
+  "license_path": "data/real/ifc-bench/fzk_house/license.txt",
+  "title": "FZK-Haus: a two-storey house (KIT, ArchiCAD 20)",
+  "credit": "Institute for Automation and Applied Informatics (IAI) / Karlsruhe Institute of Technology (KIT). Unrestricted use; via IFC-Bench (huggingface.co/datasets/sylvainHellin/ifc-bench)."
+ },
+ {
+  "kind": "real",
+  "file": "real/duplex.ifc",
+  "source_path": "data/real/ifc-bench/duplex/arc.ifc",
+  "license_path": "data/real/ifc-bench/duplex/license.txt",
+  "title": "Duplex apartment (buildingSMART, Revit)",
+  "credit": "BSI (2020) \"Duplex Apartment Test Files\", buildingSMART International. CC BY 4.0; via IFC-Bench (huggingface.co/datasets/sylvainHellin/ifc-bench)."
+ }
+]

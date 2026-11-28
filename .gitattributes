@@ -1,0 +1,2 @@
+# The Hugging Face Space is built on Linux from the working copy (scripts/deploy_space.py)
+space/** text eol=lf

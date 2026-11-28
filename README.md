@@ -11,6 +11,8 @@ them to IFC, a rule engine verifies and labels every one, and a 7B model fine-tu
 generates most of the data set.
 
 Paper: [docs/paper/main.pdf](docs/paper/main.pdf) (IEEE conference format, 6 pages).
+Live demo: [huggingface.co/spaces/byomer1021/ada-llm-gnn](https://huggingface.co/spaces/byomer1021/ada-llm-gnn)
+(CPU, rule-based main agent; pick a test building or upload an IFC file).
 
 | Synthetic test building | Public IFC model (FZK-Haus, ground floor) |
 |---|---|
@@ -69,8 +71,12 @@ pip install -r requirements.txt
 
 python -m pytest                       # 180 tests
 python scripts/demo_pipeline.py        # one building: JSON -> IFC -> read -> graph -> agents -> verdict -> report
-streamlit run app/streamlit_app.py     # web UI: upload an IFC file
+streamlit run app/streamlit_app.py     # web UI: an example building or an uploaded IFC file
 ```
+
+The live demo is this UI with `ADA_DEMO=1` (no settings, no LLM) in a Docker Space: `space/` holds its
+Dockerfile and card, `python scripts/make_demo_examples.py` picks the example buildings and
+`python scripts/deploy_space.py` uploads the code, the agents and the examples.
 
 The data set and the trained agents are not in the repository (size, and the public IFC models keep their
 own licenses). Without trained agents, the demo and the UI use the *oracle* agents, which is the rule engine in
