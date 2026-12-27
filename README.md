@@ -94,13 +94,16 @@ Python 3.10+.
 ```bash
 python -m venv .venv
 .venv\Scripts\activate                 # Mac/Linux: source .venv/bin/activate
-pip install torch --index-url https://download.pytorch.org/whl/cpu
+pip install "torch<2.16" --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements.txt
 
 python -m pytest                       # 214 tests
 python scripts/by_size.py              # version 2's rows above, a few minutes on a CPU
 streamlit run app/streamlit_app.py     # web UI: an example building or an uploaded IFC file
 ```
+
+torch 2.16 dropped `torch.jit.script`, and torch_geometric 2.8.1 still calls it when it is imported. `requirements-lock.txt`
+has the exact versions behind the numbers.
 
 The trained agents of version 2 are in the repository ([models/v2](models/v2), 140 KB), so all three work right
 after a clone. The tests score the agents on buildings with 24 rooms at every change.
