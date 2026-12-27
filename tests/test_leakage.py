@@ -31,5 +31,5 @@ def test_graph_targets_from_stored_labels():
     g = build_graph(b, make_labels(b))
     assert g.graph["accessible"] == 0
     assert g.nodes["R1"]["reach_y"] == 1 and g.nodes["R2"]["reach_y"] == 0 and g.nodes["EXTERIOR"]["reach_y"] == -1
-    assert g.edges["R1", "R2"]["door_y"] == [1, 0, 0, 0]  # fails ADA 404.2.3 only
-    assert g.edges["R1", "R2"]["side"] == {"R1": "E", "R2": "W"}
+    assert g.edges["R1", "R2", 0]["door_y"] == [1, 0, 0, 0]  # fails ADA 404.2.3 only
+    assert g.edges["R1", "R2", 0]["side"] == {"R1": "E", "R2": "W"}

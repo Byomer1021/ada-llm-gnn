@@ -3,7 +3,8 @@ Building dict (see rules.py) -> IFC file, with IfcOpenShell.
 
 What is written:
 - IfcProject > IfcSite > IfcBuilding > IfcBuildingStorey (units: metres)
-- one IfcWall per unique room edge (shared edges are written once), centred on the edge
+- one IfcWall per stretch of wall between two rooms, or between a room and the outside, centred
+  on the room edge. A long wall that several rooms lean on is cut at their corners.
 - for every door: IfcOpeningElement in its wall + IfcDoor filling it
 - one IfcSpace per room (named R1, R2, ... no room types)
 - property sets:
@@ -60,6 +61,24 @@ def _edges(room):
             ("v", round(x0, 3), round(y0, 3), round(y1, 3)), ("v", round(x1, 3), round(y0, 3), round(y1, 3))]
 
 
+def wall_pieces(rooms: list[dict]) -> dict[tuple, list[str]]:
+    """Stretch of wall (as in _edges) -> the one or two rooms it bounds.
+
+    Writing one wall per room edge would put the wall of a corridor on top of the walls of the
+    rooms along it, and a door would be cut out of only one of the two."""
+    lines: dict[tuple, list] = {}
+    for room in rooms:
+        for ori, c, s, t in _edges(room):
+            lines.setdefault((ori, c), []).append((s, t, room["id"]))
+    pieces = {}
+    for (ori, c), edges in lines.items():
+        cuts = sorted({x for s, t, _ in edges for x in (s, t)})
+        for s, t in zip(cuts, cuts[1:]):
+            if ids := [rid for a, b, rid in edges if a <= s and t <= b]:
+                pieces[ori, c, s, t] = ids
+    return pieces
+
+
 def write_ifc(building: dict, path: str, schema: str = "IFC4", name: str = "ADA synthetic building") -> str:
     model = ifcopenshell.api.project.create_file(version=schema)
     if schema.upper() == "IFC2X3":  # IFC2x3 requires an owner history (who created the file)
@@ -92,13 +111,10 @@ def write_ifc(building: dict, path: str, schema: str = "IFC4", name: str = "ADA 
         ifcopenshell.api.pset.edit_pset(model, pset=ifcopenshell.api.pset.add_pset(model, product=product, name=pname),
                                         properties=props)
 
-    # ---------- walls (one per unique edge)
-    walls = {}  # edge -> IfcWall
-    exterior_edges = {}
-    for room in building["rooms"]:
-        for e in _edges(room):
-            exterior_edges[e] = exterior_edges.get(e, 0) + 1
-    for i, e in enumerate(exterior_edges):
+    # ---------- walls
+    walls = {}  # piece -> IfcWall
+    pieces = wall_pieces(building["rooms"])
+    for i, e in enumerate(pieces):
         ori, c, s, t = e
         w = ifcopenshell.api.root.create_entity(model, ifc_class="IfcWall", name=f"W{i + 1}", predefined_type="SOLIDWALL")
         rep = ifcopenshell.api.geometry.add_wall_representation(model, context=body, length=t - s, height=H, thickness=WALL_T)
@@ -106,7 +122,7 @@ def write_ifc(building: dict, path: str, schema: str = "IFC4", name: str = "ADA 
         m = _matrix(s, c - WALL_T / 2) if ori == "h" else _matrix(c + WALL_T / 2, s, 0, 90)
         ifcopenshell.api.geometry.edit_object_placement(model, product=w, matrix=m)
         ifcopenshell.api.spatial.assign_container(model, relating_structure=storey, products=[w])
-        pset(w, "Pset_WallCommon", {"IsExternal": exterior_edges[e] == 1})
+        pset(w, "Pset_WallCommon", {"IsExternal": len(pieces[e]) == 1})
         walls[e] = w
 
     # ---------- spaces
@@ -131,9 +147,9 @@ def write_ifc(building: dict, path: str, schema: str = "IFC4", name: str = "ADA 
                             RelatingSpace=sp, RelatedBuildingElement=element,
                             PhysicalOrVirtualBoundary="PHYSICAL", InternalOrExternalBoundary=kind)
 
-    for room in building["rooms"]:
-        for e in _edges(room):
-            boundary(spaces[room["id"]], walls[e], "EXTERNAL" if exterior_edges[e] == 1 else "INTERNAL")
+    for e, ids in pieces.items():
+        for rid in ids:
+            boundary(spaces[rid], walls[e], "EXTERNAL" if len(ids) == 1 else "INTERNAL")
 
     # ---------- doors
     key_map = {"clear_width_mm": "ClearWidth_mm", "threshold_height_mm": "ThresholdHeight_mm",

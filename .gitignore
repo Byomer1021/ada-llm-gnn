@@ -14,6 +14,7 @@ data/datasets/*
 data/demo/
 models/*
 !models/.gitkeep
+!models/v2/
 experiments/*/
 # kept locally, not published
 CLAUDE.md

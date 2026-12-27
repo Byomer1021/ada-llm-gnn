@@ -12,7 +12,8 @@ Main metric of each agent (success criterion: >= 0.85) = F1 of its FAILING class
 Macro F1 is logged too. Early stopping on validation main F1. Results: mean +- std over seeds.
 After training, the decision threshold of every output (door: per rule) is chosen on the
 VALIDATION split (calibrate()) and saved with the model; the test split is scored with it, and
-at 0.5 for comparison.
+at 0.5 for comparison. The version 2 agents (--conv flood) need no threshold: the class weight of
+the loss is taken out of the finished network instead (flood.Agent.unweight), so 0.5 means 0.5.
 
 Output: experiments/<time>_<agent>_<conv>/metrics.json and models/<agent>.pt (best seed on val),
 which src/agents/gnn_agents.py loads.
@@ -33,7 +34,8 @@ from torch_geometric.loader import DataLoader
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from src.agents.models import AGENTS, CONVS, MODEL_VERSION, ROUTE_ONLY, build_agent, targets  # noqa: E402
+from src.agents.models import (AGENTS, CONVS, FLOOD, MODEL_VERSION, ROUTE_ONLY, build_agent,  # noqa: E402
+                               fit_inputs, targets)
 from src.ada.graph_builder import EDGE_FEATURES, FEATURE_VERSION, NODE_FEATURES  # noqa: E402
 from src.ada.rules import DOOR_RULES  # noqa: E402
 
@@ -116,20 +118,31 @@ def building_macro_f1(model, graphs, thr=0.5):
     return macro(ys, ps)
 
 
-def drop_values(data, frac: float, gen: torch.Generator):
+def drop_values(data, frac: float, gen: torch.Generator, exports: float = 0.0):
     """Training augmentation for missing values (E4): every measured value of a (batched) graph is
     missing with probability `frac` (value 0, missing flag 1; a door the same in both directions and
     in door_attr). Room width / length are geometry, always in a file, so only the turning space of
     a room is dropped. Targets stay those of the complete building: the agent has to guess from the
-    rest of the building."""
+    rest of the building.
+
+    `exports`: this share of the buildings looks like a file from a CAD program, which writes a property
+    for every door or for none. Each property is then missing from the whole building with probability 1/2."""
     d = data.clone()
     nv, ev = len(NODE_FEATURES), len(EDGE_FEATURES)
     m = (torch.rand(d.door_attr.shape[0], ev, generator=gen) < frac).float()
+    whole = None
+    if exports:
+        building = getattr(d, "batch", None)
+        building = torch.zeros(d.x.shape[0], dtype=torch.long) if building is None else building
+        n = int(building.max()) + 1
+        whole = (torch.rand(n, 1, generator=gen) < exports) & (torch.rand(n, ev + 1, generator=gen) < 0.5)
+        m = torch.maximum(m, whole[building[d.door_index[0]], :ev].float())
     for t, mm in ((d.door_attr, m), (d.edge_attr, m.repeat_interleave(2, 0))):  # door i = edges 2i, 2i + 1
         t[:, :ev] *= 1 - mm
         t[:, ev:2 * ev] = torch.maximum(t[:, ev:2 * ev], mm)
     j = NODE_FEATURES.index("turning_space_diameter_mm")
-    room = (d.x[:, -1] == 0) & (torch.rand(d.x.shape[0], generator=gen) < frac)
+    gone = torch.rand(d.x.shape[0], generator=gen) < frac
+    room = (d.x[:, -1] == 0) & (gone if whole is None else gone | whole[building, ev])
     d.x[room, j], d.x[room, nv + j] = 0.0, 1.0
     return d
 
@@ -144,7 +157,7 @@ def train_one(agent, conv, seed, sets, args):
     torch.manual_seed(seed)
     np.random.seed(seed)
     model = build_agent(agent, conv, args.hidden, args.layers, args.norm)
-    model.norm.fit(sets["train"])  # statistics of the training split only
+    fit_inputs(model, sets["train"])
     opt = torch.optim.Adam(model.parameters(), lr=args.lr, weight_decay=args.weight_decay)
     pw = pos_weight(agent, sets["train"])
     loss_fn = torch.nn.BCEWithLogitsLoss(pos_weight=pw if agent == "door" else pw.squeeze())
@@ -155,8 +168,8 @@ def train_one(agent, conv, seed, sets, args):
     for epoch in range(args.epochs):
         model.train()
         for data in loader:
-            if args.drop_frac:
-                data = drop_values(data, args.drop_frac, drop_gen)
+            if args.drop_frac or args.drop_exports:
+                data = drop_values(data, args.drop_frac, drop_gen, args.drop_exports)
             y, mask = targets(agent, data)
             out = model(data)
             loss = loss_fn(out[mask].view(-1, 4) if agent == "door" else out[mask],
@@ -173,7 +186,11 @@ def train_one(agent, conv, seed, sets, args):
             if bad >= args.patience:
                 break
     model.load_state_dict(best_state)
-    thr = calibrate(model, agent, sets["val"]) if sets["val"] else 0.5
+    if hasattr(model, "unweight"):
+        model.unweight(pw)
+        thr = 0.5
+    else:
+        thr = calibrate(model, agent, sets["val"]) if sets["val"] else 0.5
     res = {"seed": seed, "epochs": epoch + 1, "val_main_f1": best, "thresholds": thr,
            "test": evaluate(model, agent, sets["test"], thr), "test_at_0.5": evaluate(model, agent, sets["test"])}
     if agent == "route":
@@ -202,7 +219,7 @@ def main(args):
     print("  test at 0.5:        " + ", ".join(f"{k} {v['mean']:.3f}+-{v['std']:.3f}" for k, v in summary05.items()))
     cfg = {"agent": args.agent, "conv": args.conv, "hidden": args.hidden, "feature_version": FEATURE_VERSION,
            "model_version": MODEL_VERSION, "layers": args.layers or (2 if args.agent == "door" else 4),
-           "norm": args.norm, "drop_frac": args.drop_frac}
+           "norm": args.norm, "drop_frac": args.drop_frac, "drop_exports": args.drop_exports}
     out = ROOT / "experiments" / f"{time.strftime('%Y%m%d_%H%M%S')}_{args.agent}_{args.conv}"
     out.mkdir(parents=True, exist_ok=True)
     (out / "metrics.json").write_text(json.dumps({"config": cfg | vars(args), "runs": runs, "summary": summary,
@@ -219,8 +236,9 @@ def main(args):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--agent", choices=AGENTS, required=True)
-    ap.add_argument("--conv", choices=CONVS + ROUTE_ONLY, default="gine",
-                    help="message-passing layer; transit = route agent on the transit graph")
+    ap.add_argument("--conv", choices=CONVS + ROUTE_ONLY + [FLOOD], default="gine",
+                    help="message-passing layer; transit = route agent on the transit graph; "
+                         "flood = version 2, buildings of any size (flood.py)")
     ap.add_argument("--hidden", type=int, default=64)
     ap.add_argument("--layers", type=int, default=None, help="default: door 2, room/route 4")
     ap.add_argument("--lr", type=float, default=3e-3)
@@ -235,4 +253,6 @@ if __name__ == "__main__":
     ap.add_argument("--drop-frac", type=float, default=0.0,
                     help="E4: each measured value is missing with this probability in every training batch "
                          "(validation / test stay complete)")
+    ap.add_argument("--drop-exports", type=float, default=0.0,
+                    help="share of the training buildings in which whole properties are missing, as in real exports")
     main(ap.parse_args())

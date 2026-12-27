@@ -30,9 +30,10 @@ from src.pipeline import check_building  # noqa: E402
 DEMO = os.environ.get("ADA_DEMO") == "1"
 EXAMPLES = ROOT / "app" / "examples"
 REPO = "https://github.com/Byomer1021/ada-llm-gnn"
-# The system the demo runs, on the 336 test buildings (experiments/20261022_194506_eval_gnn_rule_paths)
-TEST_RESULT = ("On all 336 test buildings the verdict is right on 318 (accuracy 0.946, macro F1 0.938) and the "
-               "failing rules are exactly right on 308.")
+# The system the demo runs: scripts/evaluate.py --provider rule, and results/by_size.json
+TEST_RESULT = "On all 336 test buildings the verdict and the failing rules are right on 334."
+PLAN_RESULT = ("Drawn by code, with more rooms than any building the agents were trained on (8 at most). Not picked by "
+               "result. On 400 fresh buildings of each size the verdict is right on 397 (12 rooms) and 398 (20 rooms).")
 
 st.set_page_config(page_title="ADA accessibility check", layout="wide")
 cfg = load_config()
@@ -86,11 +87,11 @@ with st.sidebar:
             "**How:** the IFC file becomes a graph (rooms = nodes, doors = edges). Three GNN agents read it in "
             "parallel. The main agent traces the path from the entrance over their findings. The rule engine "
             "that labelled the training data is not part of the check.\n\n"
-            "**Data:** 2,244 synthetic two-room buildings (1,571 for training, 336 held out for testing), "
-            "described by LLMs (a 550B teacher, then a Qwen 7B student fine-tuned on its answers), checked and "
-            "labelled by the rule engine.\n\n"
-            "**Main agent here:** rule-based path search, the best measured setting. The LLM main agents "
-            "(fine-tuned Qwen 7B, macro F1 0.921) need a GPU and are not part of this demo.\n\n"
+            "**Data:** 2,244 two-room buildings described by LLMs (a 550B teacher, then a Qwen 7B student fine-tuned "
+            "on its answers) and 4,000 plans with corridors and 2 to 8 rooms drawn by code. The rule engine checked "
+            "and labelled them all.\n\n"
+            "**Main agent here:** rule-based path search. The language models tried in its place were not more "
+            "accurate (see the paper), and they need a GPU.\n\n"
             "**Limits:** one storey; doorless openings do not connect rooms; real files lack most of the values "
             "(estimated or not checked, see each result).\n\n"
             f"[Code]({REPO}) · [Paper]({REPO}/blob/main/docs/paper/main.pdf)")
@@ -125,6 +126,8 @@ if source == "Example":
                    f"clear widths are estimated from the door's overall width, so the result depends on that "
                    f"estimate, and hardware heights cannot be checked. Read it as a demonstration of reading a real "
                    f"file, not as an assessment of the building.")
+    elif example["scenario"] == "plan":
+        st.caption(PLAN_RESULT)
     else:
         st.caption(f"Synthetic two-room building from the test split: the agents never saw it. The examples were "
                    f"picked by result: for each scenario the first test building the system gets right, plus the "

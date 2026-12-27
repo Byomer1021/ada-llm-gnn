@@ -1,10 +1,87 @@
 [
  {
+  "file": "plan_12_rooms_ok.ifc",
+  "kind": "synthetic",
+  "scenario": "plan",
+  "source_id": "plan_2612_00000",
+  "title": "12 rooms and corridors, all of them reachable",
+  "system_right": true,
+  "truth": {
+   "label": "accessible",
+   "failing_rules": [],
+   "warnings": []
+  }
+ },
+ {
+  "file": "plan_20_rooms_ok.ifc",
+  "kind": "synthetic",
+  "scenario": "plan",
+  "source_id": "plan_2612_00001",
+  "title": "20 rooms and corridors, all of them reachable",
+  "system_right": true,
+  "truth": {
+   "label": "accessible",
+   "failing_rules": [],
+   "warnings": [
+    "R19: turning space 1212 mm < 1525 mm (ADA 304.3.1)"
+   ]
+  }
+ },
+ {
+  "file": "plan_12_rooms_blocked.ifc",
+  "kind": "synthetic",
+  "scenario": "plan",
+  "source_id": "plan_2612_00002",
+  "title": "12 rooms and corridors, some out of reach",
+  "system_right": true,
+  "truth": {
+   "label": "not_accessible",
+   "failing_rules": [
+    {
+     "element": "D2",
+     "rule": "ADA 404.2.4",
+     "field": "maneuvering_push_mm",
+     "value": 1100,
+     "limit": ">= 1220",
+     "text": "D2: maneuvering_push_mm = 1100 mm, needs >= 1220 (ADA 404.2.4)"
+    }
+   ],
+   "warnings": [
+    "R2: turning space 1100 mm < 1525 mm (ADA 304.3.1)",
+    "D4: maneuvering_push_mm = 1100 mm, needs >= 1220 (ADA 404.2.4)",
+    "D5: maneuvering_push_mm = 1100 mm, needs >= 1220 (ADA 404.2.4)",
+    "D8: threshold_height_mm = 14 mm, needs <= 13 (ADA 404.2.5)"
+   ]
+  }
+ },
+ {
+  "file": "plan_20_rooms_blocked.ifc",
+  "kind": "synthetic",
+  "scenario": "plan",
+  "source_id": "plan_2612_00003",
+  "title": "20 rooms and corridors, some out of reach",
+  "system_right": true,
+  "truth": {
+   "label": "not_accessible",
+   "failing_rules": [
+    {
+     "element": "D5",
+     "rule": "ADA 404.2.4",
+     "field": "maneuvering_pull_mm",
+     "value": 1378,
+     "limit": ">= 1525",
+     "text": "D5: maneuvering_pull_mm = 1378 mm, needs >= 1525 (ADA 404.2.4)"
+    }
+   ],
+   "warnings": []
+  }
+ },
+ {
   "file": "all_ok.ifc",
   "kind": "synthetic",
   "title": "Every value complies",
   "scenario": "all_ok",
-  "source_id": "student_1792616203220_116",
+  "source_id": "student_1792613958851_362",
   "system_right": true,
   "truth": {
    "label": "accessible",
@@ -35,7 +112,7 @@
   "kind": "synthetic",
   "title": "Door D2 too narrow",
   "scenario": "d2_width",
-  "source_id": "student_1792613985190_372",
+  "source_id": "student_1792619331562_98",
   "system_right": true,
   "truth": {
    "label": "not_accessible",
@@ -153,15 +230,15 @@
  {
   "file": "system_wrong.ifc",
   "kind": "synthetic",
-  "title": "A building the system gets wrong: Door D2 maneuvering clearance too short",
-  "scenario": "d2_maneuvering",
-  "source_id": "student_1792615792636_17",
+  "title": "A building the system gets wrong: Entrance door D1 fails a rule",
+  "scenario": "d1_fails",
+  "source_id": "student_1792616438468_181",
   "system_right": false,
   "truth": {
    "label": "not_accessible",
    "failing_rules": [
     {
-     "element": "D2",
+     "element": "D1",
      "rule": "ADA 404.2.4"
     }
    ],

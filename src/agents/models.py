@@ -29,6 +29,7 @@ DOOR_DIM = 2 * len(EDGE_FEATURES)
 MODEL_VERSION = 3  # 2: InputNorm mean / std, 3: + clamp to the training range (older checkpoints are refused)
 CONVS = ["gine", "gatv2", "mpnn_max", "sage"]
 ROUTE_ONLY = ["transit"]  # route agent on the transit graph (TransitRouteAgent)
+FLOOD = "flood"           # version 2, all three agents, buildings of any size (flood.py)
 AGENTS = ["door", "room", "route"]
 
 
@@ -289,12 +290,20 @@ CLASSES = {"door": DoorAgent, "room": RoomAgent, "route": RouteAgent}
 
 def build_agent(agent: str, conv: str = "gine", hidden: int = 64, layers: int | None = None,
                 norm: str = "standard") -> nn.Module:
+    if conv == FLOOD:
+        from src.agents.flood import AGENTS as FLOOD_AGENTS
+        return FLOOD_AGENTS[agent](hidden)
     layers = layers or (2 if agent == "door" else 4)
     if conv in ROUTE_ONLY:
         if agent != "route":
             raise ValueError(f"conv {conv!r} is for the route agent only")
         return TransitRouteAgent(conv=conv, hidden=hidden, layers=layers, norm=norm)
     return CLASSES[agent](conv=conv, hidden=hidden, layers=layers, norm=norm)
+
+
+def fit_inputs(model: nn.Module, graphs) -> None:
+    """Statistics of the inputs, from the training split only."""
+    getattr(model, "norm", model).fit(graphs)
 
 
 def targets(agent: str, data):

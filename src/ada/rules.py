@@ -28,8 +28,9 @@ RULES (decisions of the project)
 3. A failing room is still REACHABLE itself if a valid path leads to it; the
    report adds a warning "cannot turn around".
 4. A failing room can be PASSED THROUGH only if no turn is needed: the entry and
-   exit doors are on opposite walls and the room is at least 915 mm wide across
-   the direction of travel (ADA 403.5.1). Otherwise it blocks the rooms behind it.
+   exit doors are on opposite walls, face each other (config `passage.straight_max_slant`)
+   and the room is at least 915 mm wide across the direction of travel (ADA 403.5.1).
+   Otherwise it blocks the rooms behind it.
 5. If a door's wall cannot be determined, assume a turn is needed (conservative).
 6. Missing values (config `missing_values.policy`):
    "not_checked" (default): a value that is not in the file (and could not be estimated
@@ -136,6 +137,16 @@ def room_depth(door: dict, room: dict, R: dict) -> float | None:
     return float(v) if v is not None else None
 
 
+def door_slant(door_in: dict, door_out: dict, room: dict, R: dict) -> float | None:
+    """How far off straight the way between two doors on opposite walls is: their offset along the
+    walls divided by the depth of the room (0 = they face each other). None on adjacent walls."""
+    s_in, s_out = door_side(door_in, room, R), door_side(door_out, room, R)
+    if (s_in, s_out) not in OPPOSITE:
+        return None
+    k, depth = ("x_mm", room["length_mm"]) if s_in in ("S", "N") else ("y_mm", room["width_mm"])
+    return abs(float(door_in[k]) - float(door_out[k])) / max(float(depth), 1.0)
+
+
 def not_checked(building: dict, R: dict) -> list[dict]:
     """Rules that could not be checked because their value is missing (policy "not_checked")."""
     if R["missing_values"]["policy"] == "fail":
@@ -160,6 +171,10 @@ def can_pass(room: dict, door_in: dict, door_out: dict, R: dict) -> tuple[bool, 
     if (s_in, s_out) not in OPPOSITE:
         return False, {**turn, "text": f"{turn['text']}; {door_in['id']} and {door_out['id']} are on adjacent "
                                        f"walls, so a turn is needed"}
+    slant = door_slant(door_in, door_out, room, R)
+    if slant > R["passage"]["straight_max_slant"]:
+        return False, {**turn, "text": f"{turn['text']}; {door_in['id']} and {door_out['id']} do not face each "
+                                       f"other, so a turn is needed"}
     across = room["width_mm"] if s_in in ("S", "N") else room["length_mm"]
     lim = R["passage"]["straight_min_width_mm"]
     if across is None or across < lim:

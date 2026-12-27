@@ -11,7 +11,7 @@ pytest
 
 # GNN agents
 # install torch first with the command for your machine: https://pytorch.org/get-started/locally/
-torch
+torch<2.16      # 2.16 dropped torch.jit.script, which torch_geometric 2.8.1 calls on import
 torch_geometric
 
 # web UI

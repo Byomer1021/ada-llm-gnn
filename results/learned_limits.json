@@ -1,0 +1,160 @@
+{
+ "models": "models/v2",
+ "seed": 7700,
+ "door": {
+  "clear_width_mm 815": {
+   "true_flip": 814.5,
+   "elements": 200,
+   "flip_once": 200,
+   "median": 814.2,
+   "range90": [
+    813.8,
+    814.2
+   ]
+  },
+  "threshold_height_mm 13": {
+   "true_flip": 13.5,
+   "elements": 200,
+   "flip_once": 200,
+   "median": 13.5,
+   "range90": [
+    13.4,
+    13.5
+   ]
+  },
+  "hardware_height_mm 865": {
+   "true_flip": 864.5,
+   "elements": 200,
+   "flip_once": 200,
+   "median": 863.0,
+   "range90": [
+    862.2,
+    863.8
+   ]
+  },
+  "hardware_height_mm 1220": {
+   "true_flip": 1220.5,
+   "elements": 200,
+   "flip_once": 200,
+   "median": 1222.8,
+   "range90": [
+    1220.8,
+    1224.8
+   ]
+  },
+  "maneuvering_pull_mm 1525": {
+   "true_flip": 1524.5,
+   "elements": 200,
+   "flip_once": 199,
+   "median": 1520.8,
+   "range90": [
+    1518.2,
+    1522.2
+   ]
+  },
+  "maneuvering_push_mm 1220": {
+   "true_flip": 1219.5,
+   "elements": 200,
+   "flip_once": 200,
+   "median": 1213.8,
+   "range90": [
+    1210.7,
+    1216.2
+   ]
+  }
+ },
+ "room": {
+  "turning_space_diameter_mm 1525": {
+   "true_flip": 1524.5,
+   "elements": 200,
+   "flip_once": 200,
+   "median": 1523.2,
+   "range90": [
+    1522.8,
+    1524.2
+   ]
+  }
+ },
+ "route": {
+  "clear_width_mm 815": {
+   "true_flip": 814.5,
+   "elements": 50,
+   "flip_once": 50,
+   "median": 813.8,
+   "range90": [
+    813.8,
+    813.8
+   ]
+  },
+  "threshold_height_mm 13": {
+   "true_flip": 13.5,
+   "elements": 50,
+   "flip_once": 50,
+   "median": 13.6,
+   "range90": [
+    13.6,
+    13.6
+   ]
+  },
+  "hardware_height_mm 865": {
+   "true_flip": 864.5,
+   "elements": 50,
+   "flip_once": 50,
+   "median": 861.2,
+   "range90": [
+    861.2,
+    861.2
+   ]
+  },
+  "hardware_height_mm 1220": {
+   "true_flip": 1220.5,
+   "elements": 50,
+   "flip_once": 50,
+   "median": 1221.8,
+   "range90": [
+    1221.8,
+    1221.8
+   ]
+  },
+  "maneuvering_pull_mm 1525": {
+   "true_flip": 1524.5,
+   "elements": 50,
+   "flip_once": 50,
+   "median": 1522.8,
+   "range90": [
+    1522.8,
+    1522.8
+   ]
+  },
+  "maneuvering_push_mm 1220": {
+   "true_flip": 1219.5,
+   "elements": 50,
+   "flip_once": 50,
+   "median": 1217.2,
+   "range90": [
+    1217.2,
+    1217.2
+   ]
+  },
+  "turning_space_diameter_mm 1525": {
+   "true_flip": 1524.5,
+   "elements": 50,
+   "flip_once": 50,
+   "median": 1522.8,
+   "range90": [
+    1522.2,
+    1523.8
+   ]
+  },
+  "slant 0.2": {
+   "true_flip": 0.2,
+   "elements": 50,
+   "flip_once": 50,
+   "median": 0.193,
+   "range90": [
+    0.193,
+    0.198
+   ]
+  }
+ }
+}

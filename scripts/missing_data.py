@@ -15,9 +15,10 @@ Systems (building verdict):
   <set>_infer        the same agents, their guess from the rest of the building used for missing values
 The rule engine is a BASELINE here (the plan: "rule engine vs system"), never part of the check.
 
-    python scripts/missing_data.py                                   # agents in models/, 0 / 10 / 20 / 30 %
-    python scripts/missing_data.py --agent-sets gnn=models gnn_aug=models/missing
-Output: experiments/<time>_e4_missing/metrics.json (+ the printed table)
+    python scripts/missing_data.py                                   # 0 / 10 / 20 / 30 % deleted
+    python scripts/missing_data.py --agent-sets v1=models/missing v2=models/v2
+Output: experiments/<time>_e4_missing/metrics.json with every run. --out also writes the table alone, as in
+results/paper_buildings.json (with --agent-sets v1=models/missing v2=models/v2)
 """
 from __future__ import annotations
 
@@ -110,14 +111,25 @@ def main(a):
     out = ROOT / "experiments" / f"{time.strftime('%Y%m%d_%H%M%S')}_e4_missing"
     out.mkdir(parents=True, exist_ok=True)
     (out / "metrics.json").write_text(json.dumps({"args": vars(a), "n": len(buildings), "table": table, "runs": runs},
-                                                 indent=1), encoding="utf-8")
+                                                 indent=1, default=str), encoding="utf-8")
     print(f"saved {out}")
+    if a.out:
+        a.out.parent.mkdir(exist_ok=True)
+        a.out.write_text(json.dumps(summary(a.agent_sets, a.seeds, truth, table), indent=1), encoding="utf-8")
+        print(f"-> {a.out}")
+
+
+def summary(agent_sets: list[str], seeds: list[int], truth: list[str], table: dict) -> dict:
+    return {"buildings": len(truth), "not_accessible": truth.count(NOT_ACCESSIBLE), "agent_sets": agent_sets, "drop_seeds": seeds,
+            "table": {s: {f: {m: {k: round(x, 6) for k, x in v.items()} for m, v in row.items()} for f, row in t.items()}
+                      for s, t in table.items()}}
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--fracs", type=float, nargs="+", default=[0.0, 0.1, 0.2, 0.3])
     ap.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2], help="which values are dropped")
-    ap.add_argument("--agent-sets", nargs="+", default=["gnn=models"], metavar="NAME=MODELS_DIR")
+    ap.add_argument("--agent-sets", nargs="+", default=["v2=models/v2"], metavar="NAME=MODELS_DIR")
     ap.add_argument("--sources", nargs="+", default=["teacher_verified", "student_verified"])
+    ap.add_argument("--out", type=Path, default=None, help="write the table to this JSON file")
     main(ap.parse_args())

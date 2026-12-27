@@ -1,0 +1,30 @@
+{
+ "models/v2": {
+  "files": 20,
+  "read_ok": 20,
+  "report_made": 18,
+  "files_with_data_issues": 20,
+  "not_accessible": 18,
+  "agreement_with_rule_engine": {
+   "files": 18,
+   "rooms": 428,
+   "rooms_same": 424,
+   "door_rules": 863,
+   "door_rules_same": 850
+  }
+ },
+ "models/missing": {
+  "files": 20,
+  "read_ok": 20,
+  "report_made": 18,
+  "files_with_data_issues": 20,
+  "not_accessible": 18,
+  "agreement_with_rule_engine": {
+   "files": 18,
+   "rooms": 428,
+   "rooms_same": 419,
+   "door_rules": 862,
+   "door_rules_same": 811
+  }
+ }
+}

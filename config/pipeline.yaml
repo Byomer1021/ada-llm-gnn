@@ -1,14 +1,16 @@
 # Settings of the accessibility check (GNN agents + main agent).
 
 agents:
-  # door.pt, room.pt, route.pt written by src.agents.train. Since 22.10.2026: agents trained with
-  # missing values (--drop-frac 0.2; door 0.926, room 0.960, route 0.879; experiment E4). models/ =
-  # the earlier agents (no dropped values), which every run before that date used.
-  models_dir: models/missing
+  # door.pt, room.pt, route.pt written by src.agents.train.
+  # models/v2      = version 2, trained on buildings with 2 to 8 rooms (docs/bigger-buildings.md)
+  # models/missing = version 1, two-room buildings only, the agents of the paper
+  # models/        = the first agents, without missing values in training (runs before 22.10.2026)
+  models_dir: models/v2
   threshold: 0.5            # probability >= threshold counts as "yes"
   # A value missing from the file (and not estimable): not_checked = the rule is not checked
-  # (probability None, listed under "not checked"); infer = keep the agent's guess from the rest of
-  # the building (listed under "inferred"). Compared in experiment E4 (scripts/missing_data.py).
+  # (probability None, listed under "not checked"), unless the rest of the building already gives a
+  # failure away. infer = always keep the agent's guess (listed under "inferred"). Compared in
+  # experiment E4 (scripts/missing_data.py).
   missing_values: not_checked
 
 main_agent:
