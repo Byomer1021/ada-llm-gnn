@@ -1,5 +1,7 @@
 """
 Building dict -> graph (room = node, door = edge), the input of the three GNN agents.
+A multigraph, because two rooms can share more than one door. (Version 1 kept only the last of
+them: 65 of the 473 doors in the public IFC models never reached the agents.)
 
 Features are raw values only (mm; scaled in to_pyg, see SCALE). NEVER add answer
 fields such as HandicapAccessible / ADA_Compliant / the verdict: they leak the label
@@ -42,11 +44,11 @@ def _feats(obj: dict, keys: list[str]) -> tuple[list[float], list[float]]:
     return vals, miss
 
 
-def build_graph(building: dict, labels: dict | None = None, rules: dict | None = None) -> nx.Graph:
+def build_graph(building: dict, labels: dict | None = None, rules: dict | None = None) -> nx.MultiGraph:
     rules = rules or load_rules()
     rooms = {r["id"]: r for r in building["rooms"]}
-    g = nx.Graph(building_id=building.get("building_id"),
-                 accessible=None if labels is None else int(labels["verdict"]["label"] == "accessible"))
+    g = nx.MultiGraph(building_id=building.get("building_id"),
+                      accessible=None if labels is None else int(labels["verdict"]["label"] == "accessible"))
     g.add_node(EXTERIOR, x=[0.0] * len(NODE_FEATURES), missing=[0.0] * len(NODE_FEATURES), is_exterior=1,
                turning_y=-1, reach_y=-1)  # exterior is not scored (-1 = masked)
     for r in building["rooms"]:
@@ -60,7 +62,8 @@ def build_graph(building: dict, labels: dict | None = None, rules: dict | None =
             continue  # door to an unknown space (reader reports it in issues)
         x, m = _feats(d, EDGE_FEATURES)
         side = {rid: (door_side(d, rooms[rid], rules) or "?") if rid in rooms else "?" for rid in (a, b)}
-        g.add_edge(a, b, door_id=d["id"], x=x, missing=m, side=side, global_id=d.get("global_id"),
+        pos = [d.get("x_mm") or 0.0, d.get("y_mm") or 0.0]
+        g.add_edge(a, b, door_id=d["id"], x=x, missing=m, side=side, pos=pos, global_id=d.get("global_id"),
                    door_y=None if labels is None else [labels["door_rule_fails"][d["id"]][r] for r in DOOR_RULES])
     return g
 
@@ -69,13 +72,14 @@ def _onehot(side: str) -> list[float]:
     return [1.0 if side == s else 0.0 for s in SIDES]
 
 
-def to_pyg(g: nx.Graph):
+def to_pyg(g: nx.MultiGraph):
     """NetworkX graph -> torch_geometric.data.Data.
 
     x            [N, 7]   room width, length, turning (scaled) + 3 missing flags + is_exterior
     edge_index   [2, 2E]  both directions of every door
     edge_attr    [2E, 20] door values (scaled) + 5 missing flags + wall of the door in the source room
                           (one-hot S/N/W/E/?) + wall in the target room
+    door_pos     [E, 2]   centre of the door, metres (read by the agents in flood.py only)
     door_index   [2, E]   one column per door (for the door agent's head)
     door_attr    [E, 10]  door values + missing flags
     door_y       [E, 4]   1 = door fails that ADA rule (DOOR_RULES order); only with labels
@@ -91,7 +95,7 @@ def to_pyg(g: nx.Graph):
     escale = [SCALE.get(k, 1000.0) for k in EDGE_FEATURES]
     x = torch.tensor([[v / s for v, s in zip(g.nodes[n]["x"], nscale)] + g.nodes[n]["missing"] +
                       [g.nodes[n]["is_exterior"]] for n in nodes], dtype=torch.float)
-    ei, ea, di, da, dy, dids = [], [], [], [], [], []
+    ei, ea, di, da, dy, dids, dp = [], [], [], [], [], [], []
     for a, b, e in g.edges(data=True):
         vals = [v / s for v, s in zip(e["x"], escale)] + e["missing"]
         for u, v in ((a, b), (b, a)):  # undirected -> both directions
@@ -99,6 +103,7 @@ def to_pyg(g: nx.Graph):
             ea.append(vals + _onehot(e["side"][u]) + _onehot(e["side"][v]))
         di.append([idx[a], idx[b]])
         da.append(vals)
+        dp.append([v / 1000 for v in e["pos"]])
         dy.append(e["door_y"] if e["door_y"] is not None else [-1] * len(DOOR_RULES))
         dids.append(e["door_id"])
     acc = g.graph.get("accessible")
@@ -108,6 +113,7 @@ def to_pyg(g: nx.Graph):
         edge_attr=torch.tensor(ea, dtype=torch.float).view(-1, 2 * len(EDGE_FEATURES) + 2 * len(SIDES)),
         door_index=torch.tensor(di, dtype=torch.long).t().contiguous().view(2, -1),
         door_attr=torch.tensor(da, dtype=torch.float).view(-1, 2 * len(EDGE_FEATURES)),
+        door_pos=torch.tensor(dp, dtype=torch.float).view(-1, 2),
         door_y=torch.tensor(dy, dtype=torch.float).view(-1, len(DOOR_RULES)),
         turning_y=torch.tensor([g.nodes[n]["turning_y"] for n in nodes], dtype=torch.float),
         reach_y=torch.tensor([g.nodes[n]["reach_y"] for n in nodes], dtype=torch.float),

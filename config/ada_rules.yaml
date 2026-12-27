@@ -15,6 +15,12 @@ passage:
   # A room that fails its turning space can still be passed through if no turn is
   # needed: entry and exit doors on opposite walls and the room is wide enough.
   straight_min_width_mm: 915       # ADA 403.5.1  clear width of the route
+  # "Straight" also means that the two doors face each other. If they are offset, the wheelchair
+  # crosses at an angle: offset / depth of the room = tan(angle). A body as wide as the clear floor
+  # space (760 mm, ADA 305.3) fits through the narrowest legal door (815 mm) in a 200 mm wall at
+  # 11.3 degrees at most, tan = 0.2. (Version 1 looked at the walls only. In two-room buildings
+  # the doors nearly always face each other; along a corridor they do not.)
+  straight_max_slant: 0.2
   door_wall_tolerance_mm: 400      # how far a door centre may be from a room edge and still count as on that wall
 
 missing_values:

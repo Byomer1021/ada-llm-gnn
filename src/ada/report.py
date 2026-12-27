@@ -31,8 +31,9 @@ def _value(findings: dict, element: str, rule: str) -> str:
         if e["id"] == element:
             est = e.get("estimated", {})
             vals = [(k, e["values"].get(k)) for k in FIELD_OF.get(rule, []) if k in e["values"]]
-            return ", ".join(f"{k.replace('_mm', '')} {'not in the file' if v is None else f'{v:g}'}"
+            text = ", ".join(f"{k.replace('_mm', '')} {'not in the file' if v is None else f'{v:g}'}"
                              f"{' (estimated)' if k in est else ''}" for k, v in vals)
+            return text + (" (concluded from the rest of the building)" if rule in e.get("inferred", []) else "")
     return ""
 
 
