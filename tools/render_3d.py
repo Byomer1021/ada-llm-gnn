@@ -27,7 +27,7 @@ from src.ada.ifc_reader import _storey, read_ifc  # noqa: E402
 from src.ada.rules import evaluate  # noqa: E402
 
 CUT = 1.25  # cut walls at this height (m) so the inside is visible
-MAX_LABELS = 16  # more rooms + doors than this: only the failing doors are labelled
+MAX_LABELS = 16  # more rooms + doors than this: only the failing doors are labelled, and only if they are not more either
 LIGHT = np.array([0.4, -0.7, 0.9]) / np.linalg.norm([0.4, -0.7, 0.9])
 
 
@@ -65,6 +65,7 @@ def render(ifc_path: str, out_png: str, elev: float = 42, azim: float = -60,
 
     fig = plt.figure(figsize=(7, 5.6), dpi=300)
     ax = fig.add_subplot(111, projection="3d")
+    fig.subplots_adjust(0, 0, 1, 1)
     allv = []
 
     ax.computed_zorder = False  # draw floors, then all walls (depth-sorted together), then doors on top
@@ -97,6 +98,7 @@ def render(ifc_path: str, out_png: str, elev: float = 42, azim: float = -60,
             cols = np.concatenate([c for _, c in groups[group]])
             pc = Poly3DCollection(tri, facecolors=cols, edgecolors=cols, linewidths=0.3)
             pc.set_zorder(z + 1)
+            pc.set_clip_on(False)  # the axes are a square in the middle of the figure
             ax.add_collection3d(pc)
 
     V = np.vstack(allv)
@@ -110,14 +112,21 @@ def render(ifc_path: str, out_png: str, elev: float = 42, azim: float = -60,
     ax.view_init(elev=elev, azim=azim)
     ax.set_axis_off()
     fig.canvas.draw()
+    few = len(spaces) + len(doors) <= MAX_LABELS  # a large storey: only the failing doors get a label
+    if not few:  # and it is flat, so it would fill little of the picture: move closer
+        ax.set_zlim(floor - span / 2, floor + span / 2)
+        fig.canvas.draw()
+        X, Y, _ = proj3d.proj_transform(*V.T, ax.get_proj())
+        w, h = np.ptp(ax.transData.transform(np.column_stack([X, Y])), axis=0)
+        ax.set_box_aspect((1, 1, 1), zoom=0.85 * min(fig.bbox.width / w, fig.bbox.height / h))
+        fig.canvas.draw()
 
-    def label(x, y, z, text, col, size):
+    def label(x, y, z, text, col, size, lift=0):
         X, Y, _ = proj3d.proj_transform(x, y, z, ax.get_proj())
-        ax.annotate(text, xy=(X, Y), fontsize=size, fontweight="bold", color=col, ha="center", va="center",
-                    bbox=dict(boxstyle="round,pad=0.25", fc="white", ec=col, lw=1.2), annotation_clip=False,
-                    zorder=1000)
-
-    few = len(spaces) + len(doors) <= MAX_LABELS  # a large real storey: only the failing doors get a label
+        ax.annotate(text, xy=(X, Y), xytext=(0, lift), textcoords="offset points", fontsize=size, fontweight="bold",
+                    color=col, ha="center", va="center", annotation_clip=False, zorder=1000,
+                    bbox=dict(boxstyle="round,pad=0.25", fc="white", ec=col, lw=1.2),
+                    arrowprops=dict(arrowstyle="-", color=col, lw=1.2, shrinkA=0, shrinkB=0) if lift else None)
 
     def short(name):  # Revit: "Family:Type:ElementId" -> the ElementId (it is in the report's full name)
         return name.rsplit(":", 1)[-1] if ":" in name and len(name) > 20 else name
@@ -130,10 +139,10 @@ def render(ifc_path: str, out_png: str, elev: float = 42, azim: float = -60,
         v, _ = mesh(e)
         cc = v.mean(0)
         name = ids[e.GlobalId]
-        if few or name in failing:
-            label(cc[0], cc[1], v[:, 2].max() + 0.5, short(name), "#C0392B" if name in failing else "#1B7447",
-                  13 if few else 9)
-    plt.subplots_adjust(0, 0, 1, 1)
+        if few:
+            label(cc[0], cc[1], v[:, 2].max() + 0.5, short(name), "#C0392B" if name in failing else "#1B7447", 13)
+        elif name in failing and len(failing) <= MAX_LABELS:  # doors are small here: the label stands above, on a line
+            label(cc[0], cc[1], v[:, 2].max(), short(name), "#C0392B", 11, lift=26)
     Path(out_png).parent.mkdir(parents=True, exist_ok=True)
     plt.savefig(out_png, facecolor="white")
     plt.close(fig)
