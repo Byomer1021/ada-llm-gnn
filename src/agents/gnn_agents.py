@@ -7,6 +7,7 @@ FINDINGS FORMAT (input of the main agent, also shown in the report)
   "doors": [{"id": "D2", "connects": ["R1", "R2"], "values": {...mm...},
              "fail_prob": {"ADA 404.2.3": 0.97, "ADA 404.2.5": 0.01, "ADA 404.2.7": None, "ADA 404.2.4": 0.03},
              "walls": {"R1": "E", "R2": "W"},   # wall of each room the door is on (S/N/W/E, "?" unknown)
+             "position": [5000, 2400],          # door centre, mm: do two doors face each other?
              "not_checked": ["ADA 404.2.7"], "estimated": {"clear_width_mm": "OverallWidth ..."}}],
   "rooms": [{"id": "R2", "values": {...mm...}, "turning_fail_prob": 0.02, "reachable_prob": 0.04,
              "not_checked": [], "estimated": {}}],
@@ -18,10 +19,13 @@ FINDINGS FORMAT (input of the main agent, also shown in the report)
 Probabilities are rescaled so that each agent's own threshold (chosen on the validation split,
 saved in the checkpoint) sits at 0.5: ">= 0.5" means "yes" for every agent and rule.
 A rule whose value is not in the file (and could not be estimated) gets probability None and is
-listed in not_checked (config/ada_rules.yaml: missing_values.policy "not_checked"). With
-missing="infer" (config/pipeline.yaml: agents.missing_values; experiment E4) the agent's own guess
-from the rest of the building is kept instead and the rule is listed in "inferred" (that key only
-exists in this mode). "estimated": values the IFC reader estimated (config/derive.yaml).
+listed in not_checked (config/ada_rules.yaml: missing_values.policy "not_checked"). There is one
+exception, for the version 2 agents and the rules in DEDUCIBLE: if the rest of the building gives the
+failure away (the room is too narrow to turn in, the other clearance of the same door is too small),
+their "fails" is kept and the rule is listed in "inferred". Version 1 calls missing values failures far
+too often for that. With missing="infer" (config/pipeline.yaml: agents.missing_values; experiment E4)
+every guess is kept.
+"estimated": values the IFC reader estimated (config/derive.yaml).
 
 `oracle_findings()` builds the same format from the rule engine (probabilities 0 / 1).
 It is ONLY for testing the main agent and the UI before the GNNs are trained, and as an
@@ -40,6 +44,8 @@ from src.ada.rules import (DOOR_FIELD_RULE, DOOR_RULES, EXTERIOR, ROOM_FIELD, RO
                            evaluate, load_rules)
 
 AGENT_NAMES = ["door", "room", "route"]
+#: Rules that something else in the building can give away. Nothing says how high a missing handle sits.
+DEDUCIBLE = [DOOR_FIELD_RULE["maneuvering_pull_mm"], ROOM_RULE]
 
 
 def _unchecked(el: dict, rules: dict) -> list[str]:
@@ -93,27 +99,35 @@ def _values(obj: dict, keys: list[str]) -> dict:
     return {k: obj.get(k) for k in keys}
 
 
-def _door(d: dict, probs: dict, rules: dict, rooms: dict, infer: bool = False) -> dict:
-    """rooms: id -> room dict, for the wall each connected room has the door on (geometry, as in the graph)."""
-    nc = _unchecked(d, rules)
-    out = {"id": d["id"], "connects": d["connects"], "values": _values(d, EDGE_FEATURES),
-           "fail_prob": {r: None if r in nc and not infer else round(p, 3) for r, p in probs.items()},
-           "walls": {rid: door_side(d, rooms[rid], rules) or "?" for rid in d["connects"] if rid in rooms},
-           "not_checked": [] if infer else nc, "estimated": d.get("estimated", {})}
-    return out | ({"inferred": nc} if infer else {})
+def _split(el: dict, probs: dict, rules: dict, keep: dict) -> tuple[list[str], dict]:
+    """(rules without an answer, {"inferred": rules answered although their value is missing})."""
+    missing = _unchecked(el, rules)
+    inferred = [r for r in missing if r in keep and probs[r] >= keep[r]]
+    return [r for r in missing if r not in inferred], {"inferred": inferred} if inferred else {}
 
 
-def _room(r: dict, turn_p: float, reach_p: float, rules: dict, infer: bool = False) -> dict:
-    nc = _unchecked(r, rules)
-    out = {"id": r["id"], "values": _values(r, NODE_FEATURES),
-           "turning_fail_prob": None if nc and not infer else round(turn_p, 3), "reachable_prob": round(reach_p, 3),
-           "not_checked": [] if infer else nc, "estimated": r.get("estimated", {})}
-    return out | ({"inferred": nc} if infer else {})
+def _door(d: dict, probs: dict, rules: dict, rooms: dict, keep: dict | None = None) -> dict:
+    """rooms: id -> room dict, for the wall each connected room has the door on (geometry, as in the graph).
+    keep: rule -> probability from which an answer about a missing value counts (run_agents)."""
+    nc, inferred = _split(d, probs, rules, keep or {})
+    return {"id": d["id"], "connects": d["connects"], "values": _values(d, EDGE_FEATURES),
+            "fail_prob": {r: None if r in nc else round(p, 3) for r, p in probs.items()},
+            "walls": {rid: door_side(d, rooms[rid], rules) or "?" for rid in d["connects"] if rid in rooms},
+            "position": [d.get("x_mm"), d.get("y_mm")],
+            "not_checked": nc, "estimated": d.get("estimated", {}), **inferred}
+
+
+def _room(r: dict, turn_p: float, reach_p: float, rules: dict, keep: dict | None = None) -> dict:
+    nc, inferred = _split(r, {ROOM_RULE: turn_p}, rules, keep or {})
+    return {"id": r["id"], "values": _values(r, NODE_FEATURES),
+            "turning_fail_prob": None if nc else round(turn_p, 3), "reachable_prob": round(reach_p, 3),
+            "not_checked": nc, "estimated": r.get("estimated", {}), **inferred}
 
 
 def run_agents(building: dict, agents: dict, rules: dict | None = None, missing: str = "not_checked") -> dict:
     """Three GNN agents (in parallel, independent of each other) -> findings.
-    missing: "not_checked" (a rule whose value is missing gets None) or "infer" (the agent's guess)."""
+    missing: "not_checked" (a rule whose value is missing gets None, see the exception above) or
+    "infer" (always the agent's guess)."""
     import torch
 
     rules = rules or load_rules()
@@ -130,10 +144,12 @@ def run_agents(building: dict, agents: dict, rules: dict | None = None, missing:
     reach_p = [rescale(p, thr["route"]) for p in reach_p]
     doors_by_id = {d["id"]: d for d in building["doors"]}
     rooms_by_id = {r["id"]: r for r in building["rooms"]}
-    infer = missing == "infer"
-    doors = [_door(doors_by_id[did], dict(zip(DOOR_RULES, door_p[i])), rules, rooms_by_id, infer)
+    calibrated = all(hasattr(agents[a], "unweight") for a in ("door", "room"))
+    keep = dict.fromkeys([*DOOR_RULES, ROOM_RULE], 0.0) if missing == "infer" else \
+        dict.fromkeys(DEDUCIBLE, 0.5) if calibrated else {}
+    doors = [_door(doors_by_id[did], dict(zip(DOOR_RULES, door_p[i])), rules, rooms_by_id, keep)
              for i, did in enumerate(data.door_ids)]
-    rooms = [_room(rooms_by_id[n], turn_p[i], reach_p[i], rules, infer)
+    rooms = [_room(rooms_by_id[n], turn_p[i], reach_p[i], rules, keep)
              for i, n in enumerate(data.node_names) if n != EXTERIOR]
     return {"source": "gnn", "doors": doors, "rooms": rooms, "data_issues": building.get("issues", [])}
 

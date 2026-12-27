@@ -58,16 +58,24 @@ def _fails(findings: dict, thr: float) -> tuple[dict, set]:
     return door_fails, turn_fails
 
 
+def _slant(din: dict, dout: dict, wall: str, room: dict) -> float:
+    """Offset of two doors on opposite walls divided by the depth of the room (rules.door_slant)."""
+    k, depth = (0, room["values"].get("length_mm")) if wall in ("S", "N") else (1, room["values"].get("width_mm"))
+    a, b = (d.get("position", [None, None])[k] for d in (din, dout))
+    return abs(a - b) / max(depth, 1.0) if None not in (a, b, depth) else 0.0
+
+
 def path_search(findings: dict, thr: float = 0.5, passage_min_mm: float | None = None) -> tuple[set, dict]:
     """Reachability from EXTERIOR over the DOOR and ROOM agents' predictions and the door walls.
 
     A door is passable unless the door agent predicts a failing rule. A room the room agent says
     cannot turn around is entered, but crossed only in a straight line: entry and exit door on
-    opposite walls, and the room at least `passage_min_mm` across (ADA 403.5.1, from
-    config/ada_rules.yaml). Unknown wall -> a turn is assumed, as in the rule engine.
+    opposite walls and facing each other, and the room at least `passage_min_mm` across (ADA
+    403.5.1, from config/ada_rules.yaml). Unknown wall -> a turn is assumed, as in the rule engine.
     Returns (reached rooms, room -> [(element, rule)] that blocked it)."""
+    passage = load_rules()["passage"]
     if passage_min_mm is None:
-        passage_min_mm = load_rules()["passage"]["straight_min_width_mm"]
+        passage_min_mm = passage["straight_min_width_mm"]
     rooms = {r["id"]: r for r in findings["rooms"]}
     door_fails, turn_fails = _fails(findings, thr)
     by_room: dict[str, list] = {rid: [] for rid in rooms} | {EXTERIOR: []}
@@ -99,7 +107,7 @@ def path_search(findings: dict, thr: float = 0.5, passage_min_mm: float | None =
                 continue
             if rid in turn_fails:  # can this room be crossed without turning?
                 walls = (din.get("walls", {}).get(rid, "?"), d.get("walls", {}).get(rid, "?"))
-                if walls not in OPPOSITE:
+                if walls not in OPPOSITE or _slant(din, d, walls[0], rooms[rid]) > passage["straight_max_slant"]:
                     blocked[tgt].append((rid, ROOM_RULE))
                     continue
                 v = rooms[rid]["values"]
@@ -198,7 +206,10 @@ def _client(opt: dict, timeout: float):
 
 def messages(findings: dict, few_shot: bool = False) -> list[dict]:
     """System prompt, optionally the worked examples as earlier turns, then the building's findings."""
-    user = lambda f: "Findings of the three agents:\n" + json.dumps(f, ensure_ascii=False, indent=1)
+    def user(f):  # the LLM never saw door positions or inferred rules in training
+        f = f | {k: [{x: v for x, v in e.items() if x not in ("position", "inferred")} for e in f[k]] for k in ("doors", "rooms")}
+        return "Findings of the three agents:\n" + json.dumps(f, ensure_ascii=False, indent=1)
+
     msgs = [{"role": "system", "content": SYSTEM_PROMPT}]
     if few_shot:
         for ex in json.loads(EXAMPLES.read_text(encoding="utf-8")):

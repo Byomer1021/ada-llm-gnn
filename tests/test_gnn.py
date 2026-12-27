@@ -106,6 +106,23 @@ def test_drop_values_masks_a_door_the_same_everywhere():
     assert float(batch.door_attr[:, 5:10].sum()) == 0                    # the input batch is not changed
 
 
+def test_an_export_misses_a_property_everywhere_or_nowhere():
+    from torch_geometric.loader import DataLoader
+    from src.agents.train import drop_values
+    graphs = [data_of(b) for name, b, _ in SCENARIOS if "missing" not in name]
+    batch = next(iter(DataLoader(graphs, batch_size=len(graphs))))
+    out = drop_values(batch, 0.0, torch.Generator().manual_seed(0), exports=1.0)
+    seen = set()
+    for g in range(len(graphs)):
+        doors = out.door_attr[batch.batch[batch.door_index[0]] == g, 5:10]
+        rooms = out.x[(batch.batch == g) & (batch.x[:, -1] == 0), 5]
+        assert bool((doors == doors[0]).all()) and bool((rooms == rooms[0]).all())
+        seen |= {tuple(doors[0].tolist())}
+    assert len(seen) > 2                                                 # not the same properties every time
+    half = drop_values(batch, 0.2, torch.Generator().manual_seed(1))
+    assert torch.equal(half.door_attr, drop_values(batch, 0.2, torch.Generator().manual_seed(1), 0.0).door_attr)
+
+
 def test_run_agents_missing_value_not_checked_or_inferred():
     from tests.test_rules import two_rooms
     b = two_rooms()
@@ -221,3 +238,15 @@ def test_run_agents_output_format():
     assert f["source"] == "gnn" and {d["id"] for d in f["doors"]} == {"D1", "D2"}
     assert set(f["doors"][0]["fail_prob"]) == {"ADA 404.2.3", "ADA 404.2.5", "ADA 404.2.7", "ADA 404.2.4"}
     assert {r["id"] for r in f["rooms"]} == {"R1", "R2"}
+
+
+def test_a_second_door_between_two_rooms_reaches_the_agents():
+    """Version 1 kept one door per pair of rooms, so a double entrance lost a leaf."""
+    b = SCENARIOS[0][1]
+    twin = {**b["doors"][0], "id": "D9", "clear_width_mm": 700.0}
+    both = {**b, "doors": b["doors"] + [twin]}
+    d = data_of(both)
+    assert d.door_ids.count("D9") == 1 and len(d.door_ids) == len(both["doors"]) == d.door_index.shape[1]
+    assert d.edge_index.shape[1] == 2 * len(both["doors"])
+    agents = {a: build_agent(a) for a in ("door", "room", "route")}
+    assert {x["id"] for x in run_agents(both, agents)["doors"]} == {x["id"] for x in both["doors"]}
